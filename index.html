@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>がっぽりずし風ミニゲーム</title>
+    <style>
+        body { background: #222; color: white; text-align: center; font-family: sans-serif; margin: 0; overflow: hidden; }
+        canvas { background: #333; border: 5px solid #555; margin-top: 10px; max-width: 95vw; max-height: 50vh; }
+        .ui { padding: 10px; }
+        .bet-area { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+        .bet-btn { padding: 10px; background: orange; border: none; border-radius: 5px; font-weight: bold; }
+        .status { font-size: 1.2rem; margin: 10px; color: yellow; }
+    </style>
+</head>
+<body>
+
+    <div class="status">メダル: <span id="balance">100</span>枚</div>
+    
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+    <div class="ui">
+        <div id="msg">ネタを選んでね！</div>
+        <div class="bet-area">
+            <button class="bet-btn" onclick="placeBet('マグロ', 2)">マグロ(2倍)</button>
+            <button class="bet-btn" onclick="placeBet('エビ', 4)">エビ(4倍)</button>
+            <button class="bet-btn" onclick="placeBet('玉子', 8)">玉子(8倍)</button>
+        </div>
+        <button id="spinBtn" style="margin-top:20px; padding:15px 30px; font-size:1.2rem; background:red; color:white; border:none; border-radius:10px; display:none;" onclick="startSpin()">スピン開始！</button>
+    </div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const items = ['マグロ', 'ハズレ', 'エビ', 'ハズレ', '玉子', 'ハズレ', 'マグロ', 'ハズレ'];
+    const colors = ['#ff4d4d', '#ccc', '#ffa500', '#ccc', '#ffff4d', '#ccc', '#ff4d4d', '#ccc'];
+    
+    let angle = 0;
+    let speed = 0;
+    let isSpinning = false;
+    let balance = 100;
+    let currentBet = null;
+
+    function drawRoulette() {
+        const centerX = canvas.width / 2;
+        const centerY = canvas.height / 2;
+        const radius = 150;
+        const sliceAngle = (Math.PI * 2) / items.length;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        items.forEach((item, i) => {
+            const currentA = angle + i * sliceAngle;
+            ctx.beginPath();
+            ctx.moveTo(centerX, centerY);
+            ctx.arc(centerX, centerY, radius, currentA, currentA + sliceAngle);
+            ctx.fillStyle = colors[i];
+            ctx.fill();
+            ctx.stroke();
+
+            // テキスト描画
+            ctx.save();
+            ctx.translate(centerX, centerY);
+            ctx.rotate(currentA + sliceAngle / 2);
+            ctx.fillStyle = "#000";
+            ctx.font = "bold 16px sans-serif";
+            ctx.fillText(item, 70, 5);
+            ctx.restore();
+        });
+
+        // 矢印（上向き）
+        ctx.fillStyle = "white";
+        ctx.beginPath();
+        ctx.moveTo(centerX - 10, 20);
+        ctx.lineTo(centerX + 10, 20);
+        ctx.lineTo(centerX, 50);
+        ctx.fill();
+    }
+
+    function placeBet(item, multiplier) {
+        if (isSpinning) return;
+        if (balance < 10) { alert("メダルが足りません"); return; }
+        
+        balance -= 10;
+        currentBet = { item, multiplier };
+        document.getElementById('balance').innerText = balance;
+        document.getElementById('msg').innerText = item + "に10枚賭けました！";
+        document.getElementById('spinBtn').style.display = "inline-block";
+    }
+
+    function startSpin() {
+        if (isSpinning) return;
+        isSpinning = true;
+        document.getElementById('spinBtn').style.display = "none";
+        speed = Math.random() * 0.2 + 0.3; // 初速
+        animate();
+    }
+
+    function animate() {
+        if (speed > 0.002) {
+            angle += speed;
+            speed *= 0.98; // 摩擦で減速
+            drawRoulette();
+            requestAnimationFrame(animate);
+        } else {
+            isSpinning = false;
+            checkResult();
+        }
+    }
+
+    function checkResult() {
+        // 矢印の位置（真上 = -PI/2）にある項目を計算
+        const sliceAngle = (Math.PI * 2) / items.length;
+        const normalizedAngle = (Math.PI * 1.5 - angle) % (Math.PI * 2);
+        const index = Math.floor((normalizedAngle < 0 ? normalizedAngle + Math.PI * 2 : normalizedAngle) / sliceAngle);
+        const result = items[index];
+
+        if (result === currentBet.item) {
+            const winAmount = 10 * currentBet.multiplier;
+            balance += winAmount;
+            document.getElementById('msg').innerText = `当たり！ ${result}で${winAmount}枚獲得！`;
+        } else {
+            document.getElementById('msg').innerText = `残念... 結果は${result}でした。`;
+        }
+        document.getElementById('balance').innerText = balance;
+    }
+
+    drawRoulette();
+</script>
+</body>
+</html>
